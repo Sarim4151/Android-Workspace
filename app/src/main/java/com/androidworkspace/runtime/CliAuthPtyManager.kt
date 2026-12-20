@@ -97,7 +97,11 @@ class CliAuthPtyManager(context: Context) {
             scope = scope,
             engine = EngineType.OPENCODE,
             command = if (useClaudeAgent) {
-                listOf("/bin/sh", "-lc", "claude auth login && /usr/local/bin/opencode auth login claude-agent")
+                listOf(
+                    "/bin/sh",
+                    "-lc",
+                    "apk update && apk add --no-cache nodejs npm && npm install --global @anthropic-ai/claude-code && claude auth login && /usr/local/bin/opencode auth login claude-agent"
+                )
             } else {
                 listOf("/usr/local/bin/opencode", "auth", "login")
             },
@@ -167,23 +171,6 @@ class CliAuthPtyManager(context: Context) {
                     if (!isActive || generationCounter.get() != generation) return@withLock
                     alpineManager.ensureRootfsConfigured()
                     bootstrapper.setupFilesystem().getOrThrow()
-
-                    if (prepareClaudeAgent) {
-                        logger.logProcess("CLI_AUTH_PTY", "Preparing official Claude Agent integration.")
-                        val packages = alpineManager.installPackages("nodejs", "npm")
-                        if (packages.exitCode != 0) {
-                            error("Could not install Node.js/npm for Claude Code: ${packages.stderr.ifBlank { packages.stdout }.take(180)}")
-                        }
-                        val installed = alpineManager.execute("npm", "install", "--global", "@anthropic-ai/claude-code")
-                        if (installed.exitCode != 0) {
-                            error("Claude Code installation failed: ${installed.stderr.ifBlank { installed.stdout }.take(180)}")
-                        }
-                        val version = alpineManager.execute("claude", "--version")
-                        if (version.exitCode != 0) {
-                            error("Claude Code was installed but could not be started: ${version.stderr.ifBlank { version.stdout }.take(180)}")
-                        }
-                        logger.logProcess("CLI_AUTH_PTY", "Claude Code ready: ${version.stdout.trim().take(80)}")
-                    }
 
                     val fullCommand = ProotRunner.buildProotArgs(
                         context = appContext,
