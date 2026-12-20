@@ -154,4 +154,25 @@ class AuthManagerTest {
         val extracted = PtyAuthManager.extractCompleteOAuthUrl(osc8Text)
         assertEquals(fullUrl, extracted)
     }
+
+    // -------------------------------------------------------------------------
+    // 5. CliAuthPtyManager OpenCode OAuth URL extraction
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun testCliAuthPtyManager_extractsOsc8HyperlinkTerminatedByBel() {
+        val authUrl = "https://claude.ai/oauth/authorize?client_id=test&state=state123"
+        val terminalOutput = "\u001B]8;id=auth;$authUrl\u0007Continue with Claude\u001B]8;;\u0007"
+
+        assertEquals(authUrl, CliAuthPtyManager.extractAuthUrl(terminalOutput))
+    }
+
+    @Test
+    fun testCliAuthPtyManager_extractsOsc8HyperlinkTerminatedByStringTerminator() {
+        val authUrl = "https://claude.ai/oauth/authorize?client_id=test&state=state123"
+        val terminalOutput = "\u001B]8;id=auth;$authUrl\u001B\\Continue with Claude\u001B]8;;\u001B\\"
+
+        assertEquals(authUrl, CliAuthPtyManager.extractAuthUrl(terminalOutput))
+    }
+
 }
