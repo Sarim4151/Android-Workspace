@@ -92,12 +92,22 @@ class CliAuthPtyManager(context: Context) {
     }
 
     fun startOpenCodeOAuth(scope: CoroutineScope, providerQuery: String) {
+        val useClaudeAgent = providerQuery.equals("Claude Agent", ignoreCase = true)
         startSession(
             scope = scope,
             engine = EngineType.OPENCODE,
-            command = listOf("/usr/local/bin/opencode", "auth", "login"),
-            initialLabel = "Starting OpenCode sign-in for $providerQuery...",
-            providerHint = providerQuery.trim()
+            command = if (useClaudeAgent) {
+                listOf("/usr/local/bin/opencode", "auth", "login", "claude-agent")
+            } else {
+                listOf("/usr/local/bin/opencode", "auth", "login")
+            },
+            initialLabel = if (useClaudeAgent) {
+                "Preparing Claude Code sign-in for OpenCode..."
+            } else {
+                "Starting OpenCode sign-in for $providerQuery..."
+            },
+            providerHint = if (useClaudeAgent) "" else providerQuery.trim(),
+            prepareClaudeAgent = useClaudeAgent
         )
     }
 
@@ -134,7 +144,8 @@ class CliAuthPtyManager(context: Context) {
         engine: EngineType,
         command: List<String>,
         initialLabel: String,
-        providerHint: String
+        providerHint: String,
+        prepareClaudeAgent: Boolean = false
     ) {
         terminate()
         val generation = generationCounter.incrementAndGet()
@@ -156,6 +167,23 @@ class CliAuthPtyManager(context: Context) {
                     if (!isActive || generationCounter.get() != generation) return@withLock
                     alpineManager.ensureRootfsConfigured()
                     bootstrapper.setupFilesystem().getOrThrow()
+
+                    if (prepareClaudeAgent) {
+                        logger.logProcess("CLI_AUTH_PTY", "Preparing official Claude Agent integration.")
+                        val packages = alpineManager.installPackages("nodejs", "npm")
+                        if (packages.exitCode != 0) {
+                            error("Could not install Node.js/npm for Claude Code: ${packages.stderr.ifBlank { packages.stdout }.take(180)}")
+                        }
+                        val installed = alpineManager.execute("npm", "install", "--global", "@anthropic-ai/claude-code")
+                        if (installed.exitCode != 0) {
+                            error("Claude Code installation failed: ${installed.stderr.ifBlank { installed.stdout }.take(180)}")
+                        }
+                        val version = alpineManager.execute("claude", "--version")
+                        if (version.exitCode != 0) {
+                            error("Claude Code was installed but could not be started: ${version.stderr.ifBlank { version.stdout }.take(180)}")
+                        }
+                        logger.logProcess("CLI_AUTH_PTY", "Claude Code ready: ${version.stdout.trim().take(80)}")
+                    }
 
                     val fullCommand = ProotRunner.buildProotArgs(
                         context = appContext,
