@@ -354,7 +354,7 @@ class CliAuthPtyManager(context: Context) {
     }
 
     companion object {
-        private val OSC8_REGEX = Regex("""\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]+?)(?:\x07|\x1b\\\\)""")
+        private val OSC8_REGEX = Regex("""\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]+?)(?:\x07|\x1b\\)""")
         private val OSC_REGEX = Regex("""\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)""")
         private val ANSI_CSI_REGEX = Regex("""\x1b(?:[@-Z\\-_]|\[[0-9;?]*[ -/]*[@-~])""")
         private val URL_REGEX = Regex("""https://[^\s"'<>()\[\]{}]+""")
