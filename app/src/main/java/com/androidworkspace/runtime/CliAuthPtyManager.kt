@@ -110,8 +110,7 @@ class CliAuthPtyManager(context: Context) {
             } else {
                 "Starting OpenCode sign-in for $providerQuery..."
             },
-            providerHint = if (useClaudeAgent) "" else providerQuery.trim(),
-            prepareClaudeAgent = useClaudeAgent
+            providerHint = if (useClaudeAgent) "" else providerQuery.trim()
         )
     }
 
@@ -148,8 +147,7 @@ class CliAuthPtyManager(context: Context) {
         engine: EngineType,
         command: List<String>,
         initialLabel: String,
-        providerHint: String,
-        prepareClaudeAgent: Boolean = false
+        providerHint: String
     ) {
         terminate()
         val generation = generationCounter.incrementAndGet()
