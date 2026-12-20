@@ -103,7 +103,8 @@ private data class OpenCodeOAuthProviderOption(
 
 private val OPENCODE_OAUTH_OPTIONS = listOf(
     OpenCodeOAuthProviderOption("openai", "OpenAI / ChatGPT", "OpenAI"),
-    OpenCodeOAuthProviderOption("anthropic", "Anthropic / Claude", "Anthropic"),
+    OpenCodeOAuthProviderOption("claude-agent", "Claude subscription (Claude Agent)", "Claude Agent"),
+    OpenCodeOAuthProviderOption("anthropic", "Anthropic API key", "Anthropic"),
     OpenCodeOAuthProviderOption("github-copilot", "GitHub Copilot", "GitHub Copilot"),
     OpenCodeOAuthProviderOption("google", "Google Gemini", "Google")
 )
@@ -255,7 +256,7 @@ fun InAppCliAuthSheet(
                         text = if (engine == EngineType.CODEX) {
                             "Browser device authorization (ChatGPT Plus / Pro / Team)"
                         } else {
-                            "Browser OAuth sign-in for your provider"
+                            "Connect a provider account, including Claude subscription sign-in"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -298,7 +299,10 @@ fun InAppCliAuthSheet(
                     ) {
                         Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Continue in Browser", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (selectedOpenCodeProvider.id == "claude-agent") "Continue with Claude" else "Continue in Browser",
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
 
