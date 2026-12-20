@@ -158,16 +158,37 @@ fun InAppCliAuthSheet(
     }
 
     fun openUrlInBrowser(url: String) {
-        val uri = Uri.parse(url)
-        val launchedCustomTab = runCatching {
-            CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, uri)
+        val uri = runCatching { Uri.parse(url) }.getOrNull()
+        if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
+            Toast.makeText(context, "The sign-in link is invalid. Retry sign-in.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        // Use Android's normal BROWSABLE resolver first. Custom Tabs can silently target
+        // an unavailable provider on devices where no compatible Custom Tabs service exists.
+        val browserIntent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+        if (context.findActivity() == null) {
+            browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        val openedByBrowser = runCatching {
+            context.startActivity(browserIntent)
             true
         }.getOrDefault(false)
-        if (!launchedCustomTab) {
-            runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure {
-                Toast.makeText(context, "Unable to open browser. Copy the link below.", Toast.LENGTH_SHORT).show()
+
+        if (!openedByBrowser) {
+            val openedByCustomTab = runCatching {
+                val customTabIntent = CustomTabsIntent.Builder().setShowTitle(true).build()
+                customTabIntent.launchUrl(context, uri)
+                true
+            }.getOrDefault(false)
+
+            if (!openedByCustomTab) {
+                Toast.makeText(
+                    context,
+                    "No browser could open the sign-in link. Copy the link and open it manually.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
