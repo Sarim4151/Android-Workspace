@@ -92,12 +92,25 @@ class CliAuthPtyManager(context: Context) {
     }
 
     fun startOpenCodeOAuth(scope: CoroutineScope, providerQuery: String) {
+        val useClaudeAgent = providerQuery.equals("Claude Agent", ignoreCase = true)
         startSession(
             scope = scope,
             engine = EngineType.OPENCODE,
-            command = listOf("/usr/local/bin/opencode", "auth", "login"),
-            initialLabel = "Starting OpenCode sign-in for $providerQuery...",
-            providerHint = providerQuery.trim()
+            command = if (useClaudeAgent) {
+                listOf(
+                    "/bin/sh",
+                    "-lc",
+                    "apk update && apk add --no-cache nodejs npm && npm install --global @anthropic-ai/claude-code && claude auth login && /usr/local/bin/opencode auth login claude-agent"
+                )
+            } else {
+                listOf("/usr/local/bin/opencode", "auth", "login")
+            },
+            initialLabel = if (useClaudeAgent) {
+                "Preparing Claude Code sign-in for OpenCode..."
+            } else {
+                "Starting OpenCode sign-in for $providerQuery..."
+            },
+            providerHint = if (useClaudeAgent) "" else providerQuery.trim()
         )
     }
 
@@ -280,7 +293,11 @@ class CliAuthPtyManager(context: Context) {
                 val file = openCodeAuthManager.getAuthFile()
                 val mtime = if (file.exists()) file.lastModified() else 0L
                 val entries = openCodeAuthManager.listEntries()
-                entries.isNotEmpty() && (mtime > openCodeBaselineMtime || entries.size > openCodeBaselineCount)
+                val claudeCredentials = File(alpineManager.alpineDir, "root/.claude/.credentials.json")
+                val hasClaudeAgentLogin = openCodeProviderHint.isBlank() &&
+                    claudeCredentials.isFile && claudeCredentials.length() > 0L
+                hasClaudeAgentLogin || (entries.isNotEmpty() &&
+                    (mtime > openCodeBaselineMtime || entries.size > openCodeBaselineCount))
             }
             EngineType.AGY -> false
         }
@@ -354,7 +371,7 @@ class CliAuthPtyManager(context: Context) {
     }
 
     companion object {
-        private val OSC8_REGEX = Regex("""\x1b\]8;[^\x07;]*;([^\x07\x1b]+)\x07""")
+        private val OSC8_REGEX = Regex("""\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]+?)(?:\x07|\x1b\\)""")
         private val OSC_REGEX = Regex("""\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)""")
         private val ANSI_CSI_REGEX = Regex("""\x1b(?:[@-Z\\-_]|\[[0-9;?]*[ -/]*[@-~])""")
         private val URL_REGEX = Regex("""https://[^\s"'<>()\[\]{}]+""")
@@ -380,7 +397,13 @@ class CliAuthPtyManager(context: Context) {
         private fun isUsefulAuthUrl(url: String): Boolean {
             if (!url.startsWith("https://")) return false
             val lower = url.lowercase()
-            return !lower.contains("models.dev") &&
+            // Ignore package-manager and runtime download URLs emitted during
+            // Claude Code bootstrap. They are not OAuth destinations.
+            return !lower.contains("registry.npmjs.org") &&
+                !lower.contains("npmjs.com") &&
+                !lower.contains("nodejs.org") &&
+                !lower.contains("dl-cdn.alpinelinux.org") &&
+                !lower.contains("models.dev") &&
                 !lower.contains("github.com/anomalyco") &&
                 !lower.contains("github.com/openai/codex")
         }
