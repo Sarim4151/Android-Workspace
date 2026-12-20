@@ -97,7 +97,7 @@ class CliAuthPtyManager(context: Context) {
             scope = scope,
             engine = EngineType.OPENCODE,
             command = if (useClaudeAgent) {
-                listOf("/usr/local/bin/opencode", "auth", "login", "claude-agent")
+                listOf("/bin/sh", "-lc", "claude auth login && /usr/local/bin/opencode auth login claude-agent")
             } else {
                 listOf("/usr/local/bin/opencode", "auth", "login")
             },
@@ -308,7 +308,11 @@ class CliAuthPtyManager(context: Context) {
                 val file = openCodeAuthManager.getAuthFile()
                 val mtime = if (file.exists()) file.lastModified() else 0L
                 val entries = openCodeAuthManager.listEntries()
-                entries.isNotEmpty() && (mtime > openCodeBaselineMtime || entries.size > openCodeBaselineCount)
+                val claudeCredentials = File(alpineManager.alpineDir, "root/.claude/.credentials.json")
+                val hasClaudeAgentLogin = openCodeProviderHint.isBlank() &&
+                    claudeCredentials.isFile && claudeCredentials.length() > 0L
+                hasClaudeAgentLogin || (entries.isNotEmpty() &&
+                    (mtime > openCodeBaselineMtime || entries.size > openCodeBaselineCount))
             }
             EngineType.AGY -> false
         }
