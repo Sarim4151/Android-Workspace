@@ -397,7 +397,13 @@ class CliAuthPtyManager(context: Context) {
         private fun isUsefulAuthUrl(url: String): Boolean {
             if (!url.startsWith("https://")) return false
             val lower = url.lowercase()
-            return !lower.contains("models.dev") &&
+            // Ignore package-manager and runtime download URLs emitted during
+            // Claude Code bootstrap. They are not OAuth destinations.
+            return !lower.contains("registry.npmjs.org") &&
+                !lower.contains("npmjs.com") &&
+                !lower.contains("nodejs.org") &&
+                !lower.contains("dl-cdn.alpinelinux.org") &&
+                !lower.contains("models.dev") &&
                 !lower.contains("github.com/anomalyco") &&
                 !lower.contains("github.com/openai/codex")
         }
